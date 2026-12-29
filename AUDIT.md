@@ -66,4 +66,4 @@ Each step stays inside one child. [Layer rules](LAYERS.md) say who may call whom
 
 ## Decision for the owner
 
-Language of this module. It now needs only a standard library, so either C++ or Python works. Recommended: C++20 with no outside dependency, and a command-line tool, because network is C++ and is the only caller. A Python module would have to be run as a separate program from network.
+Language of this module. It now needs only a standard library, so either C++ or Python works. Recommended: C++17 with no outside dependency, built with CMake 3.16 or later, tested with CTest and compiled with `-Wall -Wextra`, and a command-line tool. Network is C++ and is the only caller. Every C++ build in the suite sets C++17: link, modem, station and apps set `CMAKE_CXX_STANDARD 17`, and network sets `cxx_std_17`. A Python module would have to be run as a separate program from network.
