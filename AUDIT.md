@@ -15,6 +15,7 @@ The audit read source at these revisions. It ran no test and keyed no radio.
 | mARScom-station | `efaa7cb2707ee4bc221d25d1229fee38a5706255` |
 | mARScom-network | `2d47f7498393990a181c9dd21c6b67c1499cc79c` |
 | mARScom-contracts | `909ab90fe5d1d85746646ad6487c6c66bd7bac49` |
+| mARScom-apps | `74e66006d35a7d9437af6226295f6362cd43d57b` |
 
 The text of MIL-STD-188-141B and STANAG 4538 was not at hand. Findings about what a burst carries rest on mARScom-link's encoder and decoder and on the sections they cite. Confirm each against the standard before changing the spec.
 
@@ -24,7 +25,7 @@ The text of MIL-STD-188-141B and STANAG 4538 was not at hand. Findings about wha
 
 2. **The 3G link endpoint is fixed-channel and asynchronous only.** `tools/ale_rlsu.py` sends call type 1 with `channels=1`. It answers only a scanning call to its own address followed by a call from a caller in its table. To serve `59/0` and `59/1` it needs added listen addresses, callers on temporary addresses (members 60–63, which its table refuses), the random wait and the `HFC1` exchange. The synchronous rules of the spec cannot be tested in mARScom.
 
-3. **The update file has no format.** The spec gives no fields, no base serial and no rule for a station that has missed an update. The Ed25519 public key has no distribution, rotation or revocation rule. `expires` has a warning rule and no hard limit.
+3. **The update file has no format.** The spec gives no fields, no base serial and no rule for a station that has missed an update. The Ed25519 public key has no distribution, rotation or revocation rule. mARScom has a model to propose: a station card is a self-signed text of the public key with a fingerprint that can be read aloud, handed out by USB or sent over the air (apps, `appliance/docs/crypto.md`). The registry's key could be published as such a card. `expires` has a warning rule and no hard limit.
 
 4. **The service gate is missing.** mARScom runs a MARS service and an amateur service (ARS) on one station. The spec must state that the directory, calls to member 59 and the `HFA1` and `HFC1` messages are amateur-only. "Linking protection MUST be off" applies to member 59 in the amateur service and changes nothing elsewhere.
 
@@ -49,6 +50,7 @@ The text of MIL-STD-188-141B and STANAG 4538 was not at hand. Findings about wha
 * **BW3 at 64 bytes.** The encoder and decoder support n = 64. The `HFC1` example is 32 characters.
 * **Open question 5.** mARScom's STANAG 4538 form of the scanning PDU has a 4-bit group, which agrees with member × 16 + group. A radio must still confirm it.
 * **Signature over exact bytes.** No canonical form is needed, and a relayed copy is as good as a downloaded one.
+* **mARScom already signs with Ed25519.** `appliance/src/crypto.cpp` in apps gives `ed25519_sign` and `ed25519_verify` on 32-byte keys and 64-byte signatures (RFC 8032), the same primitive the spec names. Station cards, signed traffic, bundles and handouts use it. The directory needs no second implementation.
 
 ## Implementation plan
 
@@ -56,12 +58,12 @@ Each step stays inside one child. [Layer rules](LAYERS.md) say who may call whom
 
 1. **Spec 0.2.** Settle findings 1, 3, 4 and 5 with the group. Nothing below step 4 waits for this.
 2. **Contracts.** Directory JSON schema, valid and invalid vector files, `HFA1` vectors, a module ID in the registry.
-3. **This repository.** Parse, verify, validate, look up, both number forms, flat-table export, `HFA1` parsing, command-line tool. Tests use the contracts vectors and a test key.
-4. **Network.** Resolve a callsign through this module. Hand station the flat table. Parse received AMD text as unverified addresses that never override the directory and lapse after 30 days.
+3. **This repository.** Parse, validate, look up, both number forms, flat-table export, `HFA1` parsing, command-line tool. Tests use the contracts vectors. No signature code.
+4. **Apps and network.** Apps checks the signature with its existing Ed25519 code and gives network the verified bytes. Network installs them and resolves a callsign through this module. Hand station the flat table. Parse received AMD text as unverified addresses that never override the directory and lapse after 30 days.
 5. **Apps and web.** Show member/group and the labelled single number. Show an unknown caller as `#3/7`.
 6. **Network, after spec 0.2.** List and update exchange by ARQ as an SIS client, with operator decline. Issuer state.
 7. **Link and station, after spec 0.2 and a hardware answer to open question 1.** Member 59 behind the ARS gate and the answer grant.
 
 ## Decision for the owner
 
-Language of this module. Recommended: C++20 with OpenSSL and zlib, and a command-line tool. Network is C++, OpenSSL is already allowed by the layer policy in contracts, and Python has no Ed25519 in its standard library. Python tools would run the command-line tool, as the link endpoint runs its generator and decoder.
+Language of this module. It now needs only a standard library, so either C++ or Python works. Recommended: C++20 with no outside dependency, and a command-line tool, because network is C++ and is the only caller. A Python module would have to be run as a separate program from network.

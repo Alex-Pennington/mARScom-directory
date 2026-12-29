@@ -10,7 +10,7 @@ This module will read, check and query the amateur ALE address directory: one si
 
 In this repository:
 
-* the directory file: parsing, signature check, validation and lookup;
+* the directory file: parsing, validation and lookup;
 * update files, once the spec gives them a format;
 * both 3G number forms (member × 32 + group for MIL-STD-188-141B, member × 16 + group for STANAG 4538) and the member/group text form;
 * the flat name-to-number table that the 3G link endpoint already reads;
@@ -18,7 +18,7 @@ In this repository:
 * issuer block arithmetic;
 * a command-line tool over the same functions, which the public registry can run on each entry.
 
-Not in this repository: any radio, modem, link endpoint, socket, database, queue or screen. The on-air procedures of the spec (calls to member 59, the `HFC1` burst, list exchange by ARQ) belong to the child that owns that layer. See [layer rules](LAYERS.md).
+Not in this repository: any radio, modem, link endpoint, socket, database, queue or screen, and no signature or compression code. mARScom-apps already signs and verifies with Ed25519. It checks the directory's signature and passes the verified bytes down through network. The on-air procedures of the spec (calls to member 59, the `HFC1` burst, list exchange by ARQ) belong to the child that owns that layer. See [layer rules](LAYERS.md).
 
 The module serves the amateur service (ARS) only. It never holds a MARS call sign or address.
 
@@ -31,7 +31,7 @@ python3 -IB -m unittest discover -s tests
 python3 -IB tools/check_layers.py
 ```
 
-The second command fails if any source or build file reaches another mARScom child, a radio, a socket, a process or a database. Run both before every commit. No hosted CI runs them yet.
+The second command fails if any source or build file reaches another mARScom child, a radio, a socket, a process, a database or a cryptographic or compression library. Run both before every commit. No hosted CI runs them yet.
 
 ## License
 
