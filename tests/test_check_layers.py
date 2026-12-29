@@ -28,7 +28,7 @@ class CheckLayers(unittest.TestCase):
 
     def test_accepts_a_leaf(self):
         self.assertEqual(found({
-            "src/directory.h": "#include <string>\n#include <openssl/evp.h>\n#include <zlib.h>\n",
+            "src/directory.h": "#include <string>\n#include <cstdint>\n",
             "src/directory.cpp": '#include "directory.h"\n#include <vector>\n',
             "tools/export.py": "import json\nimport hashlib\nimport lookup\n",
             "tools/lookup.py": "import re\n",
@@ -44,8 +44,8 @@ class CheckLayers(unittest.TestCase):
     def test_refuses_a_sibling_by_import(self):
         self.assertEqual(found({"tools/a.py": "import ale_rlsu\n"}),
                          ["tools/a.py: imports ale_rlsu (outside this repository)"])
-        self.assertEqual(found({"tools/a.py": "from cryptography.hazmat import primitives\n"}),
-                         ["tools/a.py: imports cryptography.hazmat (outside this repository)"])
+        self.assertEqual(found({"tools/a.py": "import requests\n"}),
+                         ["tools/a.py: imports requests (outside this repository)"])
 
     def test_refuses_a_sibling_by_name_in_the_build(self):
         self.assertEqual(found({"CMakeLists.txt": "set(LINK ../mARScom-link)\n"}),
@@ -62,6 +62,16 @@ class CheckLayers(unittest.TestCase):
             "src/a.cpp: includes sys/socket.h (forbidden in this layer)",
             "src/a.cpp: includes sqlite3.h (forbidden in this layer)",
             "src/a.cpp: includes termios.h (forbidden in this layer)"])
+
+
+    def test_refuses_signature_and_compression_code(self):
+        # Apps checks the signature and network unpacks the transfer (LAYERS.md).
+        self.assertEqual(found({"tools/a.py": "from cryptography.hazmat import primitives\nimport zlib\n"}), [
+            "tools/a.py: imports cryptography.hazmat (forbidden in this layer)",
+            "tools/a.py: imports zlib (forbidden in this layer)"])
+        self.assertEqual(found({"src/a.cpp": "#include <openssl/evp.h>\n#include <zlib.h>\n"}), [
+            "src/a.cpp: includes openssl/evp.h (forbidden in this layer)",
+            "src/a.cpp: includes zlib.h (forbidden in this layer)"])
 
 
 if __name__ == "__main__":

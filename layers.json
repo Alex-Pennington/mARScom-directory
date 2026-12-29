@@ -1,17 +1,54 @@
 {
-  "comment": "Layer policy for mARScom-directory. This repository is a leaf: it reaches no other mARScom child and no radio, socket, process or database. Edit only with a review of the dependency direction; see LAYERS.md.",
+  "comment": "Layer policy for mARScom-directory. This repository is a leaf: it reaches no other mARScom child and no radio, socket, process, database or cryptographic library. Edit only with a review of the dependency direction; see LAYERS.md.",
   "forbidden_text": [
-    "mARScom-modem", "mARScom-link", "mARScom-station", "mARScom-network",
-    "mARScom-apps", "mARScom-web", "mARScom-audit", "mARScom-harness",
-    "greybeard-ale-public", "phoenix_nest_mars"
+    "mARScom-modem",
+    "mARScom-link",
+    "mARScom-station",
+    "mARScom-network",
+    "mARScom-apps",
+    "mARScom-web",
+    "mARScom-audit",
+    "mARScom-harness",
+    "greybeard-ale-public",
+    "phoenix_nest_mars"
   ],
   "python_allowed": [],
   "python_forbidden": [
-    "asyncio", "ctypes", "http", "multiprocessing", "serial", "smtplib", "socket",
-    "socketserver", "sqlite3", "ssl", "subprocess", "urllib"
+    "asyncio",
+    "cryptography",
+    "ctypes",
+    "hmac",
+    "http",
+    "multiprocessing",
+    "nacl",
+    "secrets",
+    "serial",
+    "smtplib",
+    "socket",
+    "socketserver",
+    "sqlite3",
+    "ssl",
+    "subprocess",
+    "urllib",
+    "zlib"
   ],
-  "include_allowed": ["zlib.h"],
-  "include_allowed_prefixes": ["openssl/"],
-  "include_forbidden": ["sqlite3.h", "termios.h", "unistd.h", "fcntl.h", "poll.h"],
-  "include_forbidden_prefixes": ["arpa/", "linux/", "net/", "netinet/", "sys/"]
+  "include_allowed": [],
+  "include_allowed_prefixes": [],
+  "include_forbidden": [
+    "fcntl.h",
+    "poll.h",
+    "sodium.h",
+    "sqlite3.h",
+    "termios.h",
+    "unistd.h",
+    "zlib.h"
+  ],
+  "include_forbidden_prefixes": [
+    "arpa/",
+    "linux/",
+    "net/",
+    "netinet/",
+    "openssl/",
+    "sys/"
+  ]
 }
