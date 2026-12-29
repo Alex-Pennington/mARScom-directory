@@ -1,0 +1,67 @@
+# Audit of draft spec 0.1 for mARScom
+
+2026-12-29. Subject: "Amateur ALE address directory: draft spec 0.1", revision 24 of the working document, edited by KY4OLB / AAM402.
+
+**Result.** The directory half of the spec (file, signature, validation, lookup, first contact over 2G) can be built now. The two member-59 services cannot be built as written.
+
+## Method and limits
+
+The audit read source at these revisions. It ran no test and keyed no radio.
+
+| Repository | Revision |
+|---|---|
+| mARScom | `6cbed0f4415d09fee2807dfe3e29f8f81dee0863` |
+| mARScom-link | `529a986e8bd8ecb7d2c34b27c4fd65edb8a32a25` |
+| mARScom-station | `efaa7cb2707ee4bc221d25d1229fee38a5706255` |
+| mARScom-network | `2d47f7498393990a181c9dd21c6b67c1499cc79c` |
+| mARScom-contracts | `909ab90fe5d1d85746646ad6487c6c66bd7bac49` |
+
+The text of MIL-STD-188-141B and STANAG 4538 was not at hand. Findings about what a burst carries rest on mARScom-link's encoder and decoder and on the sections they cite. Confirm each against the standard before changing the spec.
+
+## Blocking findings
+
+1. **A unicast call cannot name a traffic channel.** Both member-59 procedures begin with "a unicast call, which names the traffic channel and expects no immediate reply". In `src/ale3g_gen.cpp` (citing 141B Notice 1, Figure C-17 and C.5.2.2.6) the call carries called member, call type, caller member and caller group. It has no channel field. The broadcast carries a channel and no address. The spec must name the bursts that are sent and say where the traffic channel comes from. On a fixed channel, as mARScom runs today, the calling channel can be the traffic channel.
+
+2. **The 3G link endpoint is fixed-channel and asynchronous only.** `tools/ale_rlsu.py` sends call type 1 with `channels=1`. It answers only a scanning call to its own address followed by a call from a caller in its table. To serve `59/0` and `59/1` it needs added listen addresses, callers on temporary addresses (members 60–63, which its table refuses), the random wait and the `HFC1` exchange. The synchronous rules of the spec cannot be tested in mARScom.
+
+3. **The update file has no format.** The spec gives no fields, no base serial and no rule for a station that has missed an update. The Ed25519 public key has no distribution, rotation or revocation rule. `expires` has a warning rule and no hard limit.
+
+4. **The service gate is missing.** mARScom runs a MARS service and an amateur service (ARS) on one station. The spec must state that the directory, calls to member 59 and the `HFA1` and `HFC1` messages are amateur-only. "Linking protection MUST be off" applies to member 59 in the amateur service and changes nothing elsewhere.
+
+5. **A helper transmits with no operator present.** Answering `59/0` keys the radio. In mARScom every answer passes the station controller's ALE answer grant, and the controller keeps radio authority. The spec should say that a helper answers only while its operator has allowed automatic answers, and each country's rules for automatic control apply.
+
+## Other findings
+
+6. **Anycast replies can collide.** Several helpers hear one call to `59/0`. The random wait is open question 2. It also needs a rule for the handshake burst itself, which a standard responder sends in a fixed slot.
+7. **Uniqueness is stated once for three address kinds.** "A duplicate address in a pool" should be checked separately for `a3b`, `a3n` and `a4g`, and against the issuer blocks and the reserved members.
+8. **Text forms need a grammar.** `a3b` and `a3n` are strings such as `3/7`. State the allowed digits, ranges and that no leading zero or space is accepted, so two implementations reject the same files.
+9. **The hashing bullet uses 960 addresses.** The pool is 943. The conclusion (37 stations) holds for either.
+10. **`a4g` is carried data in mARScom.** There is no 4G ALE in the link child.
+11. **Weak-signal margin.** The mARScom roadmap records that detection of BW0 calls at −9 dB and −6 dB does not meet MIL-STD-188-141B table C-II (mARScom-link issue 24). That bears on open question 3 from the other side: the call may fail before the BW3 message does.
+
+## What checks out
+
+* **Arithmetic.** 59 × 16 − 1 = 943. 59 × 16 = 944. 1 to 0xFEFF is 65,279. 51 × 16 − 1 = 815 and 8 × 16 = 128, which sum to 943. `3/7` is 103 by × 32 and 55 by × 16. Ten channels give 590 stations. The smallest BW3 burst is 640 + 32 × 64 + 256 = 2944 symbols, 1.23 s at 2400 symbols a second.
+* **The existing address table fits.** `ale_rlsu.py --addresses` takes `{"NAME": number}` with names matching `[A-Z0-9]{1,15}` and numbers below 60 × 32, read as member × 32 + group. That is the spec's `a2g` and 141B single number. `59/0` is 1888 and passes.
+* **The gap is real.** `tools/rlsu_leg.py` in station notes that neither 141B Appendix C nor the endpoint gives a rule from an operator address to an Appendix C address, and assigns numbers in sorted order. The directory is that rule.
+* **Asynchronous calls carry the full address.** The generator sends a scanning call with the 11-bit address before the call, so `59/0` and `59/1` can be told apart off the air in asynchronous mode, as the spec assumes.
+* **First contact over 2G.** `src/ale_link.h` carries AMD text in a call and reports it upward. Every character of the `HFA1` example is in the Expanded-64 set.
+* **BW3 at 64 bytes.** The encoder and decoder support n = 64. The `HFC1` example is 32 characters.
+* **Open question 5.** mARScom's STANAG 4538 form of the scanning PDU has a 4-bit group, which agrees with member × 16 + group. A radio must still confirm it.
+* **Signature over exact bytes.** No canonical form is needed, and a relayed copy is as good as a downloaded one.
+
+## Implementation plan
+
+Each step stays inside one child. [Layer rules](LAYERS.md) say who may call whom.
+
+1. **Spec 0.2.** Settle findings 1, 3, 4 and 5 with the group. Nothing below step 4 waits for this.
+2. **Contracts.** Directory JSON schema, valid and invalid vector files, `HFA1` vectors, a module ID in the registry.
+3. **This repository.** Parse, verify, validate, look up, both number forms, flat-table export, `HFA1` parsing, command-line tool. Tests use the contracts vectors and a test key.
+4. **Network.** Resolve a callsign through this module. Hand station the flat table. Parse received AMD text as unverified addresses that never override the directory and lapse after 30 days.
+5. **Apps and web.** Show member/group and the labelled single number. Show an unknown caller as `#3/7`.
+6. **Network, after spec 0.2.** List and update exchange by ARQ as an SIS client, with operator decline. Issuer state.
+7. **Link and station, after spec 0.2 and a hardware answer to open question 1.** Member 59 behind the ARS gate and the answer grant.
+
+## Decision for the owner
+
+Language of this module. Recommended: C++20 with OpenSSL and zlib, and a command-line tool. Network is C++, OpenSSL is already allowed by the layer policy in contracts, and Python has no Ed25519 in its standard library. Python tools would run the command-line tool, as the link endpoint runs its generator and decoder.
