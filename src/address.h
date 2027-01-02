@@ -29,7 +29,8 @@ std::optional<Address> from_number(Kind kind, int number);
 // Why no station may hold this address; empty if one may.
 std::string refusal(Kind kind, Address a);
 
-// The two 141B addresses that a 4538 address is on the air, XN 0 then XN 1 (C.4.5.6).
+// The two 141B addresses that a 4538 address is on the air, XN 0 then XN 1. C.4.5.6 gives this
+// for a 10-bit NATO ARCS address; that a 4538 address is one is an inference, not confirmed.
 std::optional<std::array<Address, 2>> on_air(Address a4538);
 
 // "141B 3/7" or "4538 3/7".

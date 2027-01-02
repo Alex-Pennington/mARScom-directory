@@ -47,7 +47,7 @@ ale-address table --self ALFA1 < entries.txt
 * error: one name with two addresses of one kind;
 * warning: a 4538 address and a 141B address of two different names that are the same on the air (MIL-STD-188-141B Notice 1, C.4.5.6). The message tells which of two cases it is. With the 141B group at 2 × the 4538 group (XN 0), the two are the same inside one network, which C.4.5.4 does not allow. With it at 2 × the 4538 group + 1 (XN 1), they are the same only in calls between networks.
 
-The clash is a warning and not an error because it counts only where a network uses both forms on the air, and the input does not say that.
+The clash is a warning and not an error because it counts only where a network uses both forms on the air, and the input does not say that. Also, C.4.5.6 maps a NATO ARCS address and does not name STANAG 4538. That a 4538 address is such an address is an inference that no radio has confirmed.
 
 `table` writes `{"NAME": number}` with the 141B numbers only, for example `{"ALFA1": 103, "BRAVO2": 128}`. It writes nothing if there is an error, if a name in the table is not 1 to 15 characters of A–Z and 0–9, or if the station named by `--self` has no 141B entry.
 
@@ -67,7 +67,7 @@ Use CMake 3.16 or later and a C++17 compiler. From this directory run
 ```sh
 cmake -S . -B build
 cmake --build build
-ctest --test-dir build --output-on-failure
+(cd build && ctest --output-on-failure)
 ```
 
 The tool is `build/ale-address`. If CMake finds Python 3.12 or later, CTest also runs the layer check and its tests. To run those two alone:
