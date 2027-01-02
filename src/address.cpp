@@ -40,9 +40,13 @@ namespace {
 
 bool same(Address a, Address b) { return a.member == b.member && a.group == b.group; }
 
-bool same_on_air(Address a4538, Address a141b) {
+// The XN bit under which the 4538 address is the 141B address on the air; empty if neither.
+std::optional<int> cross_net(Address a4538, Address a141b) {
     const auto forms = on_air(a4538);
-    return forms && (same((*forms)[0], a141b) || same((*forms)[1], a141b));
+    if (!forms) return std::nullopt;
+    for (int xn = 0; xn < 2; ++xn)
+        if (same((*forms)[xn], a141b)) return xn;
+    return std::nullopt;
 }
 
 }  // namespace
@@ -70,13 +74,17 @@ std::vector<Finding> check(const std::vector<Entry>& entries) {
                     findings.push_back({true, i, j, e.name + " has both " +
                                                         text(o.kind, o.address) + " and " + where});
             } else if (o.name != e.name) {
-                const bool clash = e.kind == Kind::stanag4538
-                                       ? same_on_air(e.address, o.address)
-                                       : same_on_air(o.address, e.address);
-                if (clash)
-                    findings.push_back({false, i, j, where + " of " + e.name + " and " +
-                                                         text(o.kind, o.address) + " of " +
-                                                         o.name + " are the same on the air"});
+                const auto xn = e.kind == Kind::stanag4538 ? cross_net(e.address, o.address)
+                                                           : cross_net(o.address, e.address);
+                // C.4.5.4 wants each address distinct in its network. A warning only: the input
+                // does not say whether a network uses both forms on the air.
+                if (xn)
+                    findings.push_back(
+                        {false, i, j,
+                         where + " of " + e.name + " and " + text(o.kind, o.address) + " of " +
+                             o.name + " are the same on the air" +
+                             (*xn == 0 ? " inside one network, which C.4.5.4 does not allow"
+                                       : " only in calls between networks")});
             }
         }
     }

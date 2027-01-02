@@ -33,7 +33,7 @@ ALFA1   4538  3       7
 BRAVO2  141b  4       0
 ```
 
-This input form is provisional. The directory file format belongs to the contracts repository.
+This input form is provisional. The directory file format belongs to the contracts repository. In this input, identical repeated lines pass and leading zeros are accepted: `007` is 7.
 
 ```sh
 ale-address check < entries.txt
@@ -45,11 +45,13 @@ ale-address table --self ALFA1 < entries.txt
 * error: a member or group out of range, member 59 (kept for services) or members 60 to 63 (never assigned);
 * error: one address given to two names, within one kind;
 * error: one name with two addresses of one kind;
-* warning: a 4538 address and a 141B address of two different names that are the same on the air (MIL-STD-188-141B Notice 1, C.4.5.6).
+* warning: a 4538 address and a 141B address of two different names that are the same on the air (MIL-STD-188-141B Notice 1, C.4.5.6). The message tells which of two cases it is. With the 141B group at 2 × the 4538 group (XN 0), the two are the same inside one network, which C.4.5.4 does not allow. With it at 2 × the 4538 group + 1 (XN 1), they are the same only in calls between networks.
+
+The clash is a warning and not an error because it counts only where a network uses both forms on the air, and the input does not say that.
 
 `table` writes `{"NAME": number}` with the 141B numbers only, for example `{"ALFA1": 103, "BRAVO2": 128}`. It writes nothing if there is an error, if a name in the table is not 1 to 15 characters of A–Z and 0–9, or if the station named by `--self` has no 141B entry.
 
-Errors and warnings go to stderr. The exit code is 0 without errors, also with warnings, 1 with an error and 2 for wrong usage.
+Errors and warnings go to stderr. The exit code is 0 without errors, also with warnings, 1 with an error and 2 for wrong usage. An input that cannot be read and a table that cannot be written are errors.
 
 ### Limits
 

@@ -100,6 +100,9 @@ static void one_name_two_addresses() {
     for (const Kind kind : {B, N}) {
         const auto f = check({{"ALFA1", kind, {3, 7}}, {"ALFA1", kind, {4, 7}}});
         EXPECT(errors(f) == 1 && f.size() == 1);
+        // A refused entry is reported once and is not compared with later ones.
+        const auto g = check({{"ALFA1", kind, {59, 0}}, {"ALFA1", kind, {3, 7}}});
+        EXPECT(g.size() == 1 && g[0].entry == 0 && g[0].other == kNoEntry);
     }
     EXPECT(check({{"ALFA1", B, {3, 7}}, {"ALFA1", N, {4, 7}}}).empty());
 }
@@ -108,8 +111,15 @@ static void clash_on_the_air() {
     for (const int group : {14, 15}) {
         const Entry nato{"ALFA1", N, {3, 7}};
         const Entry mil{"BRAVO2", B, {3, group}};
+        const std::string tail =
+            group == 14 ? " are the same on the air inside one network, which C.4.5.4 does not allow"
+                        : " are the same on the air only in calls between networks";
+        const std::string n = "4538 3/7 of ALFA1", b = "141B 3/" + std::to_string(group) + " of BRAVO2";
         for (const auto& f : {check({nato, mil}), check({mil, nato})})
             EXPECT(warnings(f) == 1 && errors(f) == 0);
+        const auto later_mil = check({nato, mil}), later_nato = check({mil, nato});
+        EXPECT(later_mil.size() == 1 && later_mil[0].message == b + " and " + n + tail);
+        EXPECT(later_nato.size() == 1 && later_nato[0].message == n + " and " + b + tail);
         EXPECT(check({nato, {"ALFA1", B, {3, group}}}).empty());
     }
     EXPECT(check({{"ALFA1", N, {3, 7}}, {"BRAVO2", B, {3, 13}}}).empty());

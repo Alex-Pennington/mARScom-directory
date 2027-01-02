@@ -3,6 +3,7 @@
 #include "address.h"
 
 #include <charconv>
+#include <cstdio>
 #include <iostream>
 #include <sstream>
 
@@ -42,7 +43,9 @@ bool read_entries(std::istream& in, std::vector<address::Entry>& entries, std::v
         entries.push_back(e);
         lines.push_back(n);
     }
-    if (in.bad()) {
+    // std::cin reads through C stdio: a read error looks like the end of the input to the
+    // stream, and only stdin records it.
+    if (in.bad() || std::ferror(stdin)) {
         std::cerr << "error: cannot read the input\n";
         ok = false;
     }
