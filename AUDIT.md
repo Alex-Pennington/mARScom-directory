@@ -17,11 +17,11 @@ The audit read source at these revisions. It ran no test and keyed no radio.
 | mARScom-contracts | `909ab90fe5d1d85746646ad6487c6c66bd7bac49` |
 | mARScom-apps | `74e66006d35a7d9437af6226295f6362cd43d57b` |
 
-The text of MIL-STD-188-141B and STANAG 4538 was not at hand. Findings about what a burst carries rest on mARScom-link's encoder and decoder and on the sections they cite. Confirm each against the standard before changing the spec.
+Findings 1 and 7 and the "Open question 5" item are checked against MIL-STD-188-141B Notice 1, Appendix C. The text of STANAG 4538 was not at hand. Other findings about what a burst carries rest on mARScom-link's encoder and decoder and on the sections they cite. Confirm each against the standard before changing the spec.
 
 ## Blocking findings
 
-1. **A unicast call cannot name a traffic channel.** Both member-59 procedures begin with "a unicast call, which names the traffic channel and expects no immediate reply". In `src/ale3g_gen.cpp` (citing 141B Notice 1, Figure C-17 and C.5.2.2.6) the call carries called member, call type, caller member and caller group. It has no channel field. The broadcast carries a channel and no address. The spec must name the bursts that are sent and say where the traffic channel comes from. On a fixed channel, as mARScom runs today, the calling channel can be the traffic channel.
+1. **A unicast call names its traffic channel in a second burst.** Both member-59 procedures begin with "a unicast call, which names the traffic channel and expects no immediate reply". MIL-STD-188-141B Notice 1 provides this. In an asynchronous unicast call the caller sends the scanning call with the call burst, then at once an `LE_Handshake` burst that carries the channel number of the traffic channel (C.5.2.4.2.4, page 335). The call burst itself has no channel field. For net entry the standard uses the same call, and channel 127 puts the traffic on the calling channel (C.5.2.6.2, page 348). The spec should name these bursts. The mARScom endpoint sends only call type 1 today.
 
 2. **The 3G link endpoint is fixed-channel and asynchronous only.** `tools/ale_rlsu.py` sends call type 1 with `channels=1`. It answers only a scanning call to its own address followed by a call from a caller in its table. To serve `59/0` and `59/1` it needs added listen addresses, callers on temporary addresses (members 60–63, which its table refuses), the random wait and the `HFC1` exchange. The synchronous rules of the spec cannot be tested in mARScom.
 
@@ -34,7 +34,7 @@ The text of MIL-STD-188-141B and STANAG 4538 was not at hand. Findings about wha
 ## Other findings
 
 6. **Anycast replies can collide.** Several helpers hear one call to `59/0`. The random wait is open question 2. It also needs a rule for the handshake burst itself, which a standard responder sends in a fixed slot.
-7. **Uniqueness is stated once for three address kinds.** "A duplicate address in a pool" should be checked separately for `a3b`, `a3n` and `a4g`, and against the issuer blocks and the reserved members.
+7. **Uniqueness is stated once for three address kinds.** "A duplicate address in a pool" should be checked separately for `a3b`, `a3n` and `a4g`, and against the issuer blocks and the reserved members. A separate check does not find a clash between the two 3G forms: on the air a 4538 address is a 141B address (C.4.5.6, see "Open question 5"), so a 4538 address of one station can equal a 141B address of another. The standard gives the mapping and no ban, so report it as a warning.
 8. **Text forms need a grammar.** `a3b` and `a3n` are strings such as `3/7`. State the allowed digits, ranges and that no leading zero or space is accepted, so two implementations reject the same files.
 9. **The hashing bullet uses 960 addresses.** The pool is 943. The conclusion (37 stations) holds for either.
 10. **`a4g` is carried data in mARScom.** There is no 4G ALE in the link child.
@@ -48,7 +48,7 @@ The text of MIL-STD-188-141B and STANAG 4538 was not at hand. Findings about wha
 * **Asynchronous calls carry the full address.** The generator sends a scanning call with the 11-bit address before the call, so `59/0` and `59/1` can be told apart off the air in asynchronous mode, as the spec assumes.
 * **First contact over 2G.** `src/ale_link.h` carries AMD text in a call and reports it upward. Every character of the `HFA1` example is in the Expanded-64 set.
 * **BW3 at 64 bytes.** The encoder and decoder support n = 64. The `HFC1` example is 32 characters.
-* **Open question 5.** mARScom's STANAG 4538 form of the scanning PDU has a 4-bit group, which agrees with member × 16 + group. A radio must still confirm it.
+* **Open question 5.** mARScom's STANAG 4538 form of the scanning PDU has a 4-bit group, which agrees with member × 16 + group. On the air, MIL-STD-188-141B Notice 1 C.4.5.6 (pages 278 and 279) puts that group in the four upper bits of the 5-bit group and sets the lowest bit, XN, to 1 when the network numbers of caller and called station differ. So 4538 `3/7` is 141B `3/14` or `3/15`. A radio must still confirm it.
 * **Signature over exact bytes.** No canonical form is needed, and a relayed copy is as good as a downloaded one.
 * **mARScom already signs with Ed25519.** `appliance/src/crypto.cpp` in apps gives `ed25519_sign` and `ed25519_verify` on 32-byte keys and 64-byte signatures (RFC 8032), the same primitive the spec names. Station cards, signed traffic, bundles and handouts use it. The directory needs no second implementation.
 
